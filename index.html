@@ -117,6 +117,8 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 #lista .carta[data-perfil=Vigilante]:is(:hover,:focus-within) :is(img,.sem){outline-color:#86d14b;box-shadow:0 0 18px #86d14b}
 [hidden]{display:none!important}
 #conta{font-family:'Special Elite',monospace;padding:4px 12px}
+#janela{background:#111;color:var(--tx);border:1px solid #f0eef8;border-radius:6px;width:min(320px,90vw);font-family:'Special Elite',monospace}
+#janela::backdrop{background:rgba(0,0,0,.8)}#jerro{color:#ff5a57;min-height:1.2em}
 </style>
 </head>
 <body>
@@ -133,6 +135,7 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 <input data-k="nome" maxlength="60" placeholder="Nome do personagem">
 <div id="barras"></div>
 <p><button id="apagar">Excluir personagem</button></p>
+<p><button id="senha">Criar senha</button></p>
 </fieldset>
 </aside>
 <div>
@@ -166,6 +169,7 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 <fieldset class="f" disabled><div id="fixa" style="margin-bottom:12px"></div><button id="add" style="width:100%">+ Adicionar</button><div id="cards"></div></fieldset>
 </div>
 </main>
+<dialog id="janela"><form id="jf"><p id="jt"></p><input id="jv" type="password" maxlength="40" autocomplete="off"><p id="jerro" role="alert"></p><button>Confirmar</button> <button type="button" id="jx">Cancelar</button></form></dialog>
 <script>
 // ponte: o site usa window.claude.use(); aqui ela é atendida pelo Firebase
 window.__fb=new Promise(ok=>{window.__pronto=ok});
@@ -321,6 +325,7 @@ function abrir(k){
  atual=k;const f=pers[k];d={...novo(),...structuredClone(f||{})};
  if(f&&!f.v)for(const [n,a] of BASE)if(!d.pers.some(p=>p.n===n))d.pers.push({n,t:"4",a,x:0});
  const meu=dono(k)===eu;travar(!meu);$("#apagar").hidden=!meu;$("#apagar").textContent="Excluir personagem";
+ $("#senha").hidden=!meu;$("#senha").textContent=d.senha?"Trocar senha":"Criar senha";
  telaFicha(true);render();if(db)status(meu?"Salva sozinho.":"Somente leitura.");
 }
 function home(){
@@ -329,9 +334,10 @@ function home(){
  for(const [k,f] of todos){
   const caixa=el("div",{className:"carta",style:"display:grid;gap:4px;align-content:start"},l);
   caixa.dataset.perfil=f.perfil||"";
-  const c=el("button",{onclick:()=>abrir(k)},caixa);
+  const c=el("button",{onclick:()=>entrar(k)},caixa);
   if(String(f.foto).startsWith("data:image/"))el("img",{src:f.foto,alt:""},c);else el("span",{className:"sem"},c);
   el("strong",{textContent:f.nome||"Sem nome"},c);
+  if(f.senha&&dono(k)!==eu)el("div",{textContent:"🔒 Com senha"},c);
   const nv=el("div",{style:"display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;font:bold .75rem system-ui;letter-spacing:.06em"},c);
   el("span",{textContent:"NÍVEL"},nv);
   el("span",{textContent:f.nivel||0,style:"background:#000;color:#fff;font-size:1.15rem;padding:2px 10px;clip-path:polygon(8% 0,100% 6%,92% 100%,0 92%)"},nv);
@@ -357,9 +363,39 @@ function excluir(k){
  if(db){const r=db.doc(caminho(k));fila=fila.then(()=>k.split("|")[1]?r.delete():r.set({vazio:true})).catch(()=>status("Não consegui excluir."))}
  atual=null;telaFicha(false);home();
 };
+const abertas=new Set();
+const liberado=k=>dono(k)===eu||!pers[k]?.senha||abertas.has(k+pers[k].senha);
+async function cifrar(k,t){
+ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k+":"+t));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function pedir(titulo,fn){
+ const j=$("#janela");$("#jt").textContent=titulo;$("#jerro").textContent="";$("#jv").value="";
+ $("#jf").onsubmit=async e=>{e.preventDefault();const erro=await fn($("#jv").value);if(erro)$("#jerro").textContent=erro;else j.close()};
+ j.showModal();
+}
+function entrar(k){
+ if(liberado(k))return abrir(k);
+ pedir("Senha do personagem",async t=>{
+  const h=await cifrar(k,t);
+  if(h!==pers[k]?.senha)return "Senha incorreta.";
+  abertas.add(k+h);abrir(k);
+ });
+}
+$("#jx").onclick=()=>$("#janela").close();
+$("#senha").onclick=()=>{
+ const k=atual;
+ pedir(d.senha?"Nova senha (vazio remove)":"Crie uma senha",async t=>{
+  if(k!==atual)return;
+  if(t)d.senha=await cifrar(k,t);else delete d.senha;
+  $("#senha").textContent=d.senha?"Trocar senha":"Criar senha";mudou();
+ });
+};
 function chegou(){
  if(!atual){home();return}
- if(!pendente&&dono(atual)!==eu&&pers[atual])abrir(atual);
+ if(!pendente&&dono(atual)!==eu&&pers[atual]){
+  if(liberado(atual))abrir(atual);else{atual=null;telaFicha(false);home()}
+ }
 }
 function ouvir(u){
  if(ouvindo.has(u))return;ouvindo.add(u);
