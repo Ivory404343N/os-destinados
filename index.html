@@ -128,6 +128,7 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 </style>
 </head>
 <body>
+<div id="cortina" aria-hidden="true"><img src="transicao.webp" alt=""></div>
 <header id="topo"><span>Ordem Paranormal</span><strong>Os Destinados</strong><small>Arquivo de agentes</small><button id="conta" disabled>Entrar com Google</button></header>
 <div style="max-width:1500px;margin:auto;padding:14px 14px 0">
 <button id="voltar" hidden>← Personagens</button>
@@ -338,17 +339,25 @@ $("#arq").onchange=async e=>{
 const travar=v=>document.querySelectorAll(".f").forEach(f=>f.disabled=v);
 function tema(){document.body.classList.toggle("azul",d.perfil==="Analista");document.body.classList.toggle("verm",d.perfil==="Executor")}
 function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("main").hidden=!v;$("#voltar").hidden=!v;$("#home").hidden=v}
+function transicao(fn){
+ const v=$("#cortina");
+ if(matchMedia("(prefers-reduced-motion:reduce)").matches||v.classList.contains("on"))return fn();
+ v.classList.add("on");
+ setTimeout(()=>{
+  try{fn();scrollTo(0,0)}finally{setTimeout(()=>v.classList.remove("on"),450)}
+ },450);
+}
 function pagina(id){for(const x of ["inicio","campanha","home"])$("#"+x).hidden=x!==id}
 let campAberta=false;
 $("#ir-camp").onclick=()=>{
- if(campAberta){pagina("campanha");return abrirBloco()}
+ if(campAberta)return transicao(()=>{pagina("campanha");abrirBloco()});
  pedir("Senha da campanha",async t=>{
   if(await cifrar("campanha",t)!=="6f6659cc819366b430a35fa376739686261fbf7b5f6c7f73be619cdf16a18d1b")return "Senha incorreta.";
-  campAberta=true;pagina("campanha");abrirBloco();
+  campAberta=true;transicao(()=>{pagina("campanha");abrirBloco()});
  });
 };
-$("#ir-pers").onclick=()=>pagina("home");
-document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>pagina("inicio"));
+$("#ir-pers").onclick=()=>transicao(()=>pagina("home"));
+document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>transicao(()=>pagina("inicio")));
 function abrir(k){
  atual=k;const f=pers[k];d={...novo(),...structuredClone(f||{})};
  if(f&&!f.v)for(const [n,a] of BASE)if(!d.pers.some(p=>p.n===n))d.pers.push({n,t:"4",a,x:0});
@@ -374,12 +383,12 @@ function home(){
  }
  if(!todos.length)el("p",{textContent:"Nenhum personagem ainda."},l);
 }
-$("#voltar").onclick=()=>{salvar();atual=null;telaFicha(false);home()};
+$("#voltar").onclick=()=>transicao(()=>{salvar();atual=null;telaFicha(false);home()});
 const indices=new Set(),ouvindo=new Set();
 $("#criar").onclick=()=>{
  const k=eu+"|"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  if(db&&!indices.has(eu)){indices.add(eu);fila=fila.then(()=>db.doc("fichas/"+eu).set({vazio:true})).catch(()=>{indices.delete(eu);status("Não salvou. Confira sua permissão.")})}
- pers[k]=novo();abrir(k);mudou();
+ pers[k]=novo();transicao(()=>{abrir(k);mudou()});
 };
 $("#apagar").onclick=()=>{
  const b=$("#apagar");if(b.textContent==="Excluir personagem"){b.textContent="Confirmar exclusão";return}
@@ -389,7 +398,8 @@ function excluir(k){
  if(pendente?.k===k){clearTimeout(timer);pendente=null}
  delete pers[k];
  if(db){const r=db.doc(caminho(k));fila=fila.then(()=>k.split("|")[1]?r.delete():r.set({vazio:true})).catch(()=>status("Não consegui excluir."))}
- atual=null;telaFicha(false);home();
+ const naFicha=!$("main").hidden,voltar=()=>{telaFicha(false);home()};
+ atual=null;if(naFicha)transicao(voltar);else voltar();
 };
 const abertas=new Set();
 const mestre=()=>window.__mestre===true;
@@ -404,11 +414,11 @@ function pedir(titulo,fn){
  j.showModal();
 }
 function entrar(k){
- if(liberado(k))return abrir(k);
+ if(liberado(k))return transicao(()=>abrir(k));
  pedir("Senha do personagem",async t=>{
   const h=await cifrar(k,t);
   if(h!==pers[k]?.senha)return "Senha incorreta.";
-  abertas.add(k+h);abrir(k);
+  abertas.add(k+h);transicao(()=>abrir(k));
  });
 }
 $("#jx").onclick=()=>$("#janela").close();
@@ -524,9 +534,14 @@ addEventListener("visibilitychange",()=>{if(document.hidden&&sujas.size)gravar()
 #dn{justify-self:end}
 @media(max-width:800px){#bloco{grid-template-columns:minmax(0,1fr)}}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-body>div:not(#pts){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
+body>div:not(#pts):not(#cortina){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
 #rodape{margin-top:auto;flex:none}
 #topo{flex:none}
+#cortina{position:fixed;inset:0;z-index:999;background:#000;display:grid;place-items:center;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+#cortina.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+#cortina img{width:100%;height:100%;object-fit:contain;transform:scale(.94);filter:blur(8px) brightness(.4);transition:transform 1.5s ease-out,filter .6s ease}
+#cortina.on img{transform:scale(1.06);filter:none}
+@media(max-width:720px){#cortina img{transform:scale(1.35)}#cortina.on img{transform:scale(1.55)}}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
