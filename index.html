@@ -134,9 +134,9 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 <p><img id="foto" alt="Foto do personagem (clique para trocar)"><input id="arq" type="file" accept="image/*" hidden></p>
 <input data-k="nome" maxlength="60" placeholder="Nome do personagem">
 <div id="barras"></div>
-<p><button id="apagar">Excluir personagem</button></p>
 <p><button id="senha">Criar senha</button></p>
 </fieldset>
+<p><button id="apagar">Excluir personagem</button></p>
 </aside>
 <div>
 <div class="tabs"><button id="t0" class="on">Estatísticas</button><button id="t1">História</button></div>
@@ -188,7 +188,9 @@ try{
  let entrou=false;
  U.onAuthStateChanged(auth,u=>{
   bt.disabled=false;
-  if(u){entrou=true;bt.textContent="Sair";window.__pronto({db,user:{id:async()=>u.uid}})}
+  if(u){entrou=true;bt.textContent="Sair";
+   F.getDoc(F.doc(fs,"mestres",u.uid)).then(d=>d.exists(),()=>false).then(m=>{window.__mestre=m;window.__pronto({db,user:{id:async()=>u.uid}})});
+  }
   else if(entrou)location.reload();
   else st.textContent="Entre com o Google para ver e criar fichas.";
  });
@@ -324,7 +326,7 @@ function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("mai
 function abrir(k){
  atual=k;const f=pers[k];d={...novo(),...structuredClone(f||{})};
  if(f&&!f.v)for(const [n,a] of BASE)if(!d.pers.some(p=>p.n===n))d.pers.push({n,t:"4",a,x:0});
- const meu=dono(k)===eu;travar(!meu);$("#apagar").hidden=!meu;$("#apagar").textContent="Excluir personagem";
+ const meu=dono(k)===eu;travar(!meu);$("#apagar").hidden=!(meu||mestre());$("#apagar").textContent="Excluir personagem";
  $("#senha").hidden=!meu;$("#senha").textContent=d.senha?"Trocar senha":"Criar senha";
  telaFicha(true);render();if(db)status(meu?"Salva sozinho.":"Somente leitura.");
 }
@@ -337,12 +339,12 @@ function home(){
   const c=el("button",{onclick:()=>entrar(k)},caixa);
   if(String(f.foto).startsWith("data:image/"))el("img",{src:f.foto,alt:""},c);else el("span",{className:"sem"},c);
   el("strong",{textContent:f.nome||"Sem nome"},c);
-  if(f.senha&&dono(k)!==eu)el("div",{textContent:"🔒 Com senha"},c);
+  if(f.senha&&dono(k)!==eu&&!mestre())el("div",{textContent:"🔒 Com senha"},c);
   const nv=el("div",{style:"display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;font:bold .75rem system-ui;letter-spacing:.06em"},c);
   el("span",{textContent:"NÍVEL"},nv);
   el("span",{textContent:f.nivel||0,style:"background:#000;color:#fff;font-size:1.15rem;padding:2px 10px;clip-path:polygon(8% 0,100% 6%,92% 100%,0 92%)"},nv);
   if(dono(k)!==eu)el("div",{textContent:"De outro jogador"},c);
-  if(dono(k)===eu){const r=el("button",{textContent:"Excluir",style:"color:#c03a3a;font:bold .75rem system-ui;letter-spacing:.06em;text-align:center",onclick:()=>{if(r.textContent==="Excluir"){r.textContent="Confirmar exclusão";return}excluir(k)}},caixa)}
+  if(dono(k)===eu||mestre()){const r=el("button",{textContent:"Excluir",style:"color:#c03a3a;font:bold .75rem system-ui;letter-spacing:.06em;text-align:center",onclick:()=>{if(r.textContent==="Excluir"){r.textContent="Confirmar exclusão";return}excluir(k)}},caixa)}
  }
  if(!todos.length)el("p",{textContent:"Nenhum personagem ainda."},l);
 }
@@ -364,7 +366,8 @@ function excluir(k){
  atual=null;telaFicha(false);home();
 };
 const abertas=new Set();
-const liberado=k=>dono(k)===eu||!pers[k]?.senha||abertas.has(k+pers[k].senha);
+const mestre=()=>window.__mestre===true;
+const liberado=k=>dono(k)===eu||mestre()||!pers[k]?.senha||abertas.has(k+pers[k].senha);
 async function cifrar(k,t){
  const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k+":"+t));
  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
