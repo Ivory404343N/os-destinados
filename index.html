@@ -357,7 +357,7 @@ $("#ir-camp").onclick=()=>{
  });
 };
 $("#ir-pers").onclick=()=>transicao(()=>pagina("home"));
-document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>transicao(()=>pagina("inicio")));
+document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>pagina("inicio"));
 function abrir(k){
  atual=k;const f=pers[k];d={...novo(),...structuredClone(f||{})};
  if(f&&!f.v)for(const [n,a] of BASE)if(!d.pers.some(p=>p.n===n))d.pers.push({n,t:"4",a,x:0});
@@ -383,7 +383,7 @@ function home(){
  }
  if(!todos.length)el("p",{textContent:"Nenhum personagem ainda."},l);
 }
-$("#voltar").onclick=()=>transicao(()=>{salvar();atual=null;telaFicha(false);home()});
+$("#voltar").onclick=()=>{salvar();atual=null;telaFicha(false);home()};
 const indices=new Set(),ouvindo=new Set();
 $("#criar").onclick=()=>{
  const k=eu+"|"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -398,8 +398,7 @@ function excluir(k){
  if(pendente?.k===k){clearTimeout(timer);pendente=null}
  delete pers[k];
  if(db){const r=db.doc(caminho(k));fila=fila.then(()=>k.split("|")[1]?r.delete():r.set({vazio:true})).catch(()=>status("Não consegui excluir."))}
- const naFicha=!$("main").hidden,voltar=()=>{telaFicha(false);home()};
- atual=null;if(naFicha)transicao(voltar);else voltar();
+ atual=null;telaFicha(false);home();
 };
 const abertas=new Set();
 const mestre=()=>window.__mestre===true;
