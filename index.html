@@ -332,7 +332,14 @@ const travar=v=>document.querySelectorAll(".f").forEach(f=>f.disabled=v);
 function tema(){document.body.classList.toggle("azul",d.perfil==="Analista");document.body.classList.toggle("verm",d.perfil==="Executor")}
 function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("main").hidden=!v;$("#voltar").hidden=!v;$("#home").hidden=v}
 function pagina(id){for(const x of ["inicio","campanha","home"])$("#"+x).hidden=x!==id}
-$("#ir-camp").onclick=()=>pagina("campanha");
+let campAberta=false;
+$("#ir-camp").onclick=()=>{
+ if(campAberta)return pagina("campanha");
+ pedir("Senha da campanha",async t=>{
+  if(await cifrar("campanha",t)!=="6f6659cc819366b430a35fa376739686261fbf7b5f6c7f73be619cdf16a18d1b")return "Senha incorreta.";
+  campAberta=true;pagina("campanha");
+ });
+};
 $("#ir-pers").onclick=()=>pagina("home");
 document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>pagina("inicio"));
 function abrir(k){
