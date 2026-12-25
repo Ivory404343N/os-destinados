@@ -101,8 +101,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 #rodape span{font-family:'IM Fell English SC',Georgia,serif;letter-spacing:.06em}
 #rodape small{color:var(--mu)}
 @keyframes entrar{0%{opacity:0;transform:scale(.96);filter:blur(10px) brightness(.2)}45%{opacity:.85;filter:blur(3px) brightness(1.7)}60%{opacity:.6;filter:blur(2px) brightness(.6)}100%{opacity:1;transform:scale(1);filter:none}}
-main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
-@media(prefers-reduced-motion:reduce){main:not([hidden]),#home:not([hidden]){animation:none}}
+main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidden]){animation:entrar .55s ease-out}
+@media(prefers-reduced-motion:reduce){main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidden]){animation:none}}
 #lista .carta button+button{justify-self:center;margin-top:6px;padding:6px 20px;border:1px solid #c03a3a;border-radius:4px;background:rgba(0,0,0,.85)}
 #lista .carta button+button:hover{background:#3a0b0b}
 #criar{display:block;margin:0 0 6px auto;background:#000;border:1px solid #f0eef8;border-radius:3px;padding:5px 14px;font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:1.05rem;letter-spacing:.03em;box-shadow:4px 4px 0 rgba(240,238,248,.25)}
@@ -119,6 +119,12 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 #conta{font-family:'Special Elite',monospace;padding:4px 12px}
 #janela{background:#111;color:var(--tx);border:1px solid #f0eef8;border-radius:6px;width:min(320px,90vw);font-family:'Special Elite',monospace}
 #janela::backdrop{background:rgba(0,0,0,.8)}#jerro{color:#ff5a57;min-height:1.2em}
+#inicio{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;padding:24px 0;min-height:62vh;align-content:center}
+#inicio[hidden]{display:none}
+#inicio button{width:min(320px,100%);min-height:240px;background:rgba(14,14,16,.92);border:1px solid #f0eef8;border-radius:6px;color:#fff;font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:2.2rem;letter-spacing:.04em;cursor:pointer;transition:box-shadow .25s,transform .25s}
+#inicio button:is(:hover,:focus-visible){box-shadow:0 0 22px rgba(150,240,255,.7);transform:translateY(-4px)}
+#campanha{text-align:center}#campanha h2{font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:2.4rem;margin:24px 0 8px}
+.ir-inicio{display:block;margin:0 auto 0 0}
 </style>
 </head>
 <body>
@@ -126,7 +132,9 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 <div style="max-width:1500px;margin:auto;padding:14px 14px 0">
 <button id="voltar" hidden>← Personagens</button>
 <div id="st" role="status" style="color:var(--mu);font-size:.85rem">Carregando…</div>
-<div id="home"><h2><img src="personagens.webp" alt="Personagens"></h2><button id="criar" disabled>+ Novo personagem</button><div id="lista"></div></div>
+<div id="inicio"><button id="ir-camp">Campanha</button><button id="ir-pers">Personagens</button></div>
+<div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p>Em breve.</p></div>
+<div id="home" hidden><button class="ir-inicio">← Início</button><h2><img src="personagens.webp" alt="Personagens"></h2><button id="criar" disabled>+ Novo personagem</button><div id="lista"></div></div>
 </div>
 <main hidden>
 <aside>
@@ -189,8 +197,7 @@ try{
  U.onAuthStateChanged(auth,u=>{
   bt.disabled=false;
   if(u){entrou=true;bt.textContent="Sair";
-   const aviso=document.querySelector("#topo small");
-   F.getDoc(F.doc(fs,"mestres",u.uid)).then(d=>{aviso.textContent=d.exists()?"Modo mestre ativo":"Não é mestre. Seu UID: "+u.uid;return d.exists()},e=>{aviso.textContent="Mestre: erro "+e.code+". Seu UID: "+u.uid;return false}).then(m=>{window.__mestre=m;window.__pronto({db,user:{id:async()=>u.uid}})});
+   F.getDoc(F.doc(fs,"mestres",u.uid)).then(d=>d.exists(),()=>false).then(m=>{window.__mestre=m;window.__pronto({db,user:{id:async()=>u.uid}})});
   }
   else if(entrou)location.reload();
   else st.textContent="Entre com o Google para ver e criar fichas.";
@@ -324,6 +331,10 @@ $("#arq").onchange=async e=>{
 const travar=v=>document.querySelectorAll(".f").forEach(f=>f.disabled=v);
 function tema(){document.body.classList.toggle("azul",d.perfil==="Analista");document.body.classList.toggle("verm",d.perfil==="Executor")}
 function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("main").hidden=!v;$("#voltar").hidden=!v;$("#home").hidden=v}
+function pagina(id){for(const x of ["inicio","campanha","home"])$("#"+x).hidden=x!==id}
+$("#ir-camp").onclick=()=>pagina("campanha");
+$("#ir-pers").onclick=()=>pagina("home");
+document.querySelectorAll(".ir-inicio").forEach(b=>b.onclick=()=>pagina("inicio"));
 function abrir(k){
  atual=k;const f=pers[k];d={...novo(),...structuredClone(f||{})};
  if(f&&!f.v)for(const [n,a] of BASE)if(!d.pers.some(p=>p.n===n))d.pers.push({n,t:"4",a,x:0});
