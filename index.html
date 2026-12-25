@@ -523,6 +523,10 @@ addEventListener("visibilitychange",()=>{if(document.hidden&&sujas.size)gravar()
 #cx{min-height:55vh;resize:vertical;line-height:28px;padding:0 10px;font-size:1rem;background:repeating-linear-gradient(transparent 0 27px,rgba(150,200,220,.18) 27px 28px) local,#101013}
 #dn{justify-self:end}
 @media(max-width:800px){#bloco{grid-template-columns:minmax(0,1fr)}}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+body>div:not(#pts){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
+#rodape{margin-top:auto;flex:none}
+#topo{flex:none}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
