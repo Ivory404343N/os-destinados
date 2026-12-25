@@ -123,7 +123,7 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 #inicio[hidden]{display:none}
 #inicio button{width:min(320px,100%);min-height:240px;background:rgba(14,14,16,.92);border:1px solid #f0eef8;border-radius:6px;color:#fff;font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:2.2rem;letter-spacing:.04em;cursor:pointer;transition:box-shadow .25s,transform .25s}
 #inicio button:is(:hover,:focus-visible){box-shadow:0 0 22px rgba(150,240,255,.7);transform:translateY(-4px)}
-#campanha{text-align:center}#campanha h2{font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:2.4rem;margin:24px 0 8px}
+#campanha{text-align:center}#campanha h2{background:none;clip-path:none;color:#fff;font-family:'Noto Serif Display',Georgia,serif;font-weight:800;font-stretch:62.5%;text-transform:uppercase;font-size:2.4rem;margin:24px 0 8px}
 .ir-inicio{display:block;margin:0 auto 0 0}
 </style>
 </head>
@@ -133,7 +133,14 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 <button id="voltar" hidden>← Personagens</button>
 <div id="st" role="status" style="color:var(--mu);font-size:.85rem">Carregando…</div>
 <div id="inicio"><button id="ir-camp">Campanha</button><button id="ir-pers">Personagens</button></div>
-<div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p>Em breve.</p></div>
+<div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p id="cmsg" role="status"></p>
+<div id="bloco" hidden>
+<div class="col"><h3>Pastas</h3><div id="lp" class="lista"></div>
+<form id="fp"><input id="np" maxlength="40" placeholder="Nova pasta" aria-label="Nova pasta"><button>Criar</button></form>
+<div id="op"><input id="rn" maxlength="40" aria-label="Nome da pasta aberta"><button id="dp" type="button">Excluir pasta</button></div></div>
+<div class="col"><h3>Notas</h3><button id="nn" type="button">+ Nova nota</button><div id="ln" class="lista"></div></div>
+<div class="col" id="ced"><input id="ct" maxlength="80" placeholder="Título" aria-label="Título"><textarea id="cx" maxlength="100000" placeholder="Escreva aqui…" aria-label="Texto da nota"></textarea><button id="dn" type="button">Excluir nota</button></div>
+</div></div>
 <div id="home" hidden><button class="ir-inicio">← Início</button><h2><img src="personagens.webp" alt="Personagens"></h2><button id="criar" disabled>+ Novo personagem</button><div id="lista"></div></div>
 </div>
 <main hidden>
@@ -334,10 +341,10 @@ function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("mai
 function pagina(id){for(const x of ["inicio","campanha","home"])$("#"+x).hidden=x!==id}
 let campAberta=false;
 $("#ir-camp").onclick=()=>{
- if(campAberta)return pagina("campanha");
+ if(campAberta){pagina("campanha");return abrirBloco()}
  pedir("Senha da campanha",async t=>{
   if(await cifrar("campanha",t)!=="6f6659cc819366b430a35fa376739686261fbf7b5f6c7f73be619cdf16a18d1b")return "Senha incorreta.";
-  campAberta=true;pagina("campanha");
+  campAberta=true;pagina("campanha");abrirBloco();
  });
 };
 $("#ir-pers").onclick=()=>pagina("home");
@@ -447,6 +454,54 @@ function ouvir(u){
  },()=>{clearTimeout(espera);status("Erro ao carregar. Recarregue a página.")});
 })();
 </script>
+<script>
+{
+const notas=new Map(),sujas=new Map();let ligado=false,pasta=null,nota=null,espera;
+const msg=t=>$("#cmsg").textContent=t;
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ordem=(t,p)=>[...notas].filter(([,n])=>n.t===t&&(t==="pasta"||n.pasta===p)).sort((a,b)=>a[1].c-b[1].c);
+const falhou=()=>msg("Não salvou. Confira a conexão e as regras do Firebase.");
+function gravar(){
+ clearTimeout(espera);
+ for(const [id,n] of sujas)db.doc("campanha/"+id).set(n).then(()=>{if(sujas.get(id)===n){sujas.delete(id);if(!sujas.size)msg("Salvo ✓")}},falhou);
+}
+function guardar(id,n){notas.set(id,n);sujas.set(id,n);msg("Salvando…");clearTimeout(espera);espera=setTimeout(gravar,700)}
+function apagar(id){notas.delete(id);sujas.delete(id);db.doc("campanha/"+id).delete().catch(falhou)}
+function valor(e,v){if(e.value!==v)e.value=v}
+function desenhar(){
+ const ps=ordem("pasta");if(!ps.some(([id])=>id===pasta))pasta=ps[0]?.[0]??null;
+ const ns=ordem("nota",pasta);if(!ns.some(([id])=>id===nota))nota=ns[0]?.[0]??null;
+ const item=(l,id,texto,on,clique)=>el("button",{type:"button",textContent:texto,className:on?"on":"",onclick:()=>{clique(id);$("#dp").textContent="Excluir pasta";$("#dn").textContent="Excluir nota";desenhar()}},l);
+ $("#lp").textContent="";for(const [id,n] of ps)item($("#lp"),id,n.nome||"Sem nome",id===pasta,i=>{pasta=i;nota=null});
+ $("#ln").textContent="";for(const [id,n] of ns)item($("#ln"),id,n.titulo||"Sem título",id===nota,i=>nota=i);
+ $("#op").hidden=$("#nn").hidden=!pasta;$("#ced").hidden=!nota;
+ if(pasta)valor($("#rn"),notas.get(pasta).nome);
+ if(nota){valor($("#ct"),notas.get(nota).titulo);valor($("#cx"),notas.get(nota).texto)}
+}
+window.abrirBloco=()=>{
+ if(ligado)return;
+ if(!db){msg("Entre com o Google e abra a Campanha de novo.");return}
+ if(!mestre()){msg("O bloco de notas é só do mestre.");return}
+ ligado=true;msg("Carregando…");
+ db.collection("campanha").onSnapshot(s=>{
+  if(s.metadata?.fromCache&&!s.docs.length)return;
+  const primeira=$("#bloco").hidden;
+  notas.clear();for(const x of s.docs)notas.set(x.id,x.data());for(const [id,n] of sujas)notas.set(id,n);
+  if(primeira){$("#bloco").hidden=false;msg("");
+   if(!notas.has("_inicio")){["NPCs","História","Sessões"].forEach((nome,i)=>guardar("p"+i,{t:"pasta",nome,c:i}));guardar("_inicio",{t:"marca"})}}
+  desenhar();
+ },()=>{ligado=false;msg("Sem permissão para abrir as notas. Publique as novas regras no Firebase e recarregue a página.")});
+};
+$("#fp").onsubmit=e=>{e.preventDefault();const nome=$("#np").value.trim();if(!nome)return;pasta=novoId();nota=null;guardar(pasta,{t:"pasta",nome,c:Date.now()});$("#np").value="";desenhar()};
+$("#rn").oninput=()=>{guardar(pasta,{...notas.get(pasta),nome:$("#rn").value});desenhar()};
+$("#nn").onclick=()=>{nota=novoId();guardar(nota,{t:"nota",pasta,titulo:"",texto:"",c:Date.now()});desenhar();$("#ct").focus()};
+$("#ct").oninput=()=>{guardar(nota,{...notas.get(nota),titulo:$("#ct").value});desenhar()};
+$("#cx").oninput=()=>guardar(nota,{...notas.get(nota),texto:$("#cx").value});
+$("#dn").onclick=()=>{const b=$("#dn");if(b.textContent==="Excluir nota"){b.textContent="Confirmar exclusão";return}b.textContent="Excluir nota";apagar(nota);nota=null;desenhar()};
+$("#dp").onclick=()=>{const b=$("#dp");if(b.textContent==="Excluir pasta"){b.textContent="Apagar pasta e notas?";return}b.textContent="Excluir pasta";for(const [id] of ordem("nota",pasta))apagar(id);apagar(pasta);pasta=nota=null;desenhar()};
+addEventListener("visibilitychange",()=>{if(document.hidden&&sujas.size)gravar()});
+}
+</script>
 <footer id="rodape"><strong>O Outro Lado observa</strong><span>Ordem Paranormal: Os Destinados</span></footer>
 <div id="pts" aria-hidden="true"></div>
 <style>
@@ -457,6 +512,17 @@ function ouvir(u){
 @font-face{font-family:'Ordem1';src:url(ordem1.woff2) format('woff2');font-display:swap}
 #inicio button,#campanha h2,[data-k=nome],#lista .carta strong{font-family:'Ordem1','Noto Serif Display',Georgia,serif;font-weight:400;font-stretch:normal}
 #inicio button{font-size:clamp(2rem,3vw,2.3rem)}
+#bloco{display:grid;grid-template-columns:200px 230px minmax(0,1fr);gap:12px;text-align:left;align-items:start}
+#bloco[hidden],#bloco [hidden]{display:none!important}
+#bloco .col{background:rgba(14,14,16,.94);border:1px solid #34343a;border-radius:6px;padding:12px;display:grid;gap:8px;align-content:start;min-width:0}
+#bloco h3{margin:0;font-family:'Ordem1',Georgia,serif;font-weight:400;font-size:1.4rem}
+#bloco .lista{display:grid;gap:4px}#bloco .lista button{text-align:left;overflow-wrap:anywhere}#bloco .lista .on{background:#f0eef8;color:#000}
+#fp{display:flex;gap:4px}#fp input{flex:1;min-width:0}#op{display:grid;gap:4px;border-top:1px solid #34343a;padding-top:8px}
+#bloco input,#bloco textarea{width:100%;box-sizing:border-box}
+#ct{font-size:1.3rem;font-weight:bold}
+#cx{min-height:55vh;resize:vertical;line-height:28px;padding:0 10px;font-size:1rem;background:repeating-linear-gradient(transparent 0 27px,rgba(150,200,220,.18) 27px 28px) local,#101013}
+#dn{justify-self:end}
+@media(max-width:800px){#bloco{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
