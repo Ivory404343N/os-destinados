@@ -189,7 +189,8 @@ try{
  U.onAuthStateChanged(auth,u=>{
   bt.disabled=false;
   if(u){entrou=true;bt.textContent="Sair";
-   F.getDoc(F.doc(fs,"mestres",u.uid)).then(d=>d.exists(),()=>false).then(m=>{window.__mestre=m;window.__pronto({db,user:{id:async()=>u.uid}})});
+   const aviso=document.querySelector("#topo small");
+   F.getDoc(F.doc(fs,"mestres",u.uid)).then(d=>{aviso.textContent=d.exists()?"Modo mestre ativo":"Não é mestre. Seu UID: "+u.uid;return d.exists()},e=>{aviso.textContent="Mestre: erro "+e.code+". Seu UID: "+u.uid;return false}).then(m=>{window.__mestre=m;window.__pronto({db,user:{id:async()=>u.uid}})});
   }
   else if(entrou)location.reload();
   else st.textContent="Entre com o Google para ver e criar fichas.";
