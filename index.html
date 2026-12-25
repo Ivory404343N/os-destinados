@@ -116,10 +116,11 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 #lista .carta[data-perfil=Executor]:is(:hover,:focus-within) :is(img,.sem){outline-color:#e02b28;box-shadow:0 0 18px #e02b28}
 #lista .carta[data-perfil=Vigilante]:is(:hover,:focus-within) :is(img,.sem){outline-color:#86d14b;box-shadow:0 0 18px #86d14b}
 [hidden]{display:none!important}
+#conta{font-family:'Special Elite',monospace;padding:4px 12px}
 </style>
 </head>
 <body>
-<header id="topo"><span>Ordem Paranormal</span><strong>Os Destinados</strong><small>Arquivo de agentes</small></header>
+<header id="topo"><span>Ordem Paranormal</span><strong>Os Destinados</strong><small>Arquivo de agentes</small><button id="conta" disabled>Entrar com Google</button></header>
 <div style="max-width:1500px;margin:auto;padding:14px 14px 0">
 <button id="voltar" hidden>← Personagens</button>
 <div id="st" role="status" style="color:var(--mu);font-size:.85rem">Carregando…</div>
@@ -165,6 +166,34 @@ main:not([hidden]),#home:not([hidden]){animation:entrar .55s ease-out}
 <fieldset class="f" disabled><div id="fixa" style="margin-bottom:12px"></div><button id="add" style="width:100%">+ Adicionar</button><div id="cards"></div></fieldset>
 </div>
 </main>
+<script>
+// ponte: o site usa window.claude.use(); aqui ela é atendida pelo Firebase
+window.__fb=new Promise(ok=>{window.__pronto=ok});
+window.claude={use:n=>window.__fb.then(x=>x[n])};
+</script>
+<script type="module">
+const st=document.getElementById("st"),bt=document.getElementById("conta");
+const V="https://www.gstatic.com/firebasejs/10.14.1/";
+try{
+ const [A,U,F]=await Promise.all(["app","auth","firestore"].map(m=>import(V+"firebase-"+m+".js")));
+ const app=A.initializeApp({apiKey:"AIzaSyCiY29AyF_BgkzUJyEZV8z7tKBaDFepJXY",authDomain:"os-destinados.firebaseapp.com",projectId:"os-destinados",storageBucket:"os-destinados.firebasestorage.app",messagingSenderId:"612057621665",appId:"1:612057621665:web:618d823e2f62fbf4463ce0"});
+ const auth=U.getAuth(app),fs=F.getFirestore(app);
+ const db={
+  doc:p=>({set:d=>F.setDoc(F.doc(fs,p),d),delete:()=>F.deleteDoc(F.doc(fs,p))}),
+  collection:p=>({onSnapshot:(ok,erro)=>F.onSnapshot(F.collection(fs,p),ok,erro)})};
+ let entrou=false;
+ U.onAuthStateChanged(auth,u=>{
+  bt.disabled=false;
+  if(u){entrou=true;bt.textContent="Sair";window.__pronto({db,user:{id:async()=>u.uid}})}
+  else if(entrou)location.reload();
+  else st.textContent="Entre com o Google para ver e criar fichas.";
+ });
+ bt.onclick=()=>{
+  if(auth.currentUser)U.signOut(auth);
+  else U.signInWithPopup(auth,new U.GoogleAuthProvider()).catch(e=>{st.textContent="Não consegui entrar ("+e.code+")."});
+ };
+}catch(e){st.textContent="Não consegui conectar ao servidor. Recarregue a página."}
+</script>
 <script>
 const $=s=>document.querySelector(s);
 const ATR=["Físico","Mente","Emoção"],DADOS=[4,6,8,10,12];
@@ -259,12 +288,11 @@ function render(){
  });
 }
 const dono=k=>k.split("|")[0];
-function guardar(){try{localStorage.setItem("destinados",JSON.stringify(pers))}catch(e){status("Não consegui salvar neste navegador.")}}
 const caminho=k=>{const [u,p]=k.split("|");return "fichas/"+u+(p?"/p/"+p:"")};
 function mudou(){
  if(!atual||dono(atual)!==eu)return;
  pers[atual]=d;
- if(!db){guardar();return}
+ if(!db)return;
  pendente={k:atual,o:d};status("Salvando…");clearTimeout(timer);timer=setTimeout(salvar,800);
 }
 function salvar(){
@@ -326,7 +354,6 @@ $("#apagar").onclick=()=>{
 function excluir(k){
  if(pendente?.k===k){clearTimeout(timer);pendente=null}
  delete pers[k];
- if(!db)guardar();
  if(db){const r=db.doc(caminho(k));fila=fila.then(()=>k.split("|")[1]?r.delete():r.set({vazio:true})).catch(()=>status("Não consegui excluir."))}
  atual=null;telaFicha(false);home();
 };
@@ -345,7 +372,7 @@ function ouvir(u){
 (async()=>{
  const banco=await window.claude?.use("db"),user=await window.claude?.use("user");
  eu=user&&await user.id();
- if(!banco||!eu){status("As fichas ficam salvas só neste navegador.");eu="local";try{pers=JSON.parse(localStorage.getItem("destinados"))||{}}catch(e){}$("#criar").disabled=false;home();return}
+ if(!banco||!eu){status("Prévia: para salvar, abra o link e entre na sua conta.");eu="local";$("#criar").disabled=false;home();return}
  db=banco;let lido=false;
  const espera=setTimeout(()=>status("Demorando para carregar. Verifique a conexão."),10000);
  db.collection("fichas").onSnapshot(s=>{
