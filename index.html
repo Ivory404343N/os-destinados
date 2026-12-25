@@ -341,7 +341,7 @@ function tema(){document.body.classList.toggle("azul",d.perfil==="Analista");doc
 function telaFicha(v){if(!v)document.body.classList.remove("azul","verm");$("main").hidden=!v;$("#voltar").hidden=!v;$("#home").hidden=v}
 function transicao(fn){
  const v=$("#cortina");
- if(matchMedia("(prefers-reduced-motion:reduce)").matches||v.classList.contains("on"))return fn();
+ if(v.classList.contains("on"))return fn();
  v.classList.add("on");
  setTimeout(()=>{
   try{fn();scrollTo(0,0)}finally{setTimeout(()=>v.classList.remove("on"),450)}
@@ -542,6 +542,7 @@ body>div:not(#pts):not(#cortina){width:100%;box-sizing:border-box;margin-top:0!i
 #cortina img{width:100%;height:100%;object-fit:contain;transform:scale(.94);filter:blur(8px) brightness(.4);transition:transform 1.5s ease-out,filter .6s ease}
 #cortina.on img{transform:scale(1.06);filter:none}
 @media(max-width:720px){#cortina img{transform:scale(1.35)}#cortina.on img{transform:scale(1.55)}}
+@media(prefers-reduced-motion:reduce){#cortina img,#cortina.on img{transform:none;filter:none;transition:none}}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
