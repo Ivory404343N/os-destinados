@@ -128,6 +128,7 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 </style>
 </head>
 <body>
+<div id="tocador" hidden><div><strong id="tnome"></strong><button id="tfechar" type="button" aria-label="Parar a música">✕</button></div><div id="tvideo"></div></div>
 <div id="cortina" aria-hidden="true"><img src="transicao.webp" alt=""></div>
 <header id="topo"><span>Ordem Paranormal</span><strong>Os Destinados</strong><small>Arquivo de agentes</small><button id="conta" disabled>Entrar com Google</button></header>
 <div style="max-width:1500px;margin:auto;padding:14px 14px 0">
@@ -135,6 +136,10 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 <div id="st" role="status" style="color:var(--mu);font-size:.85rem">Carregando…</div>
 <div id="inicio"><button id="ir-camp">Campanha</button><button id="ir-pers">Personagens</button></div>
 <div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p id="cmsg" role="status"></p>
+<div id="cabas" hidden><button id="ab-notas" type="button" class="on">Bloco de notas</button><button id="ab-trilhas" type="button">Trilhas sonoras</button></div>
+<div id="trilhas" hidden>
+<form id="fm"><input id="mn" maxlength="60" placeholder="Nome da trilha" aria-label="Nome da trilha" required><input id="ml" maxlength="300" placeholder="Link do YouTube" aria-label="Link do YouTube" required><select id="mc" aria-label="Clima"><option>Ambiente</option><option>Investigação</option><option>Suspense</option><option>Combate</option></select><button>Adicionar</button></form>
+<p id="merro" role="alert"></p><div id="lm"></div></div>
 <div id="bloco" hidden>
 <div class="col"><h3>Pastas</h3><div id="lp" class="lista"></div>
 <form id="fp"><input id="np" maxlength="40" placeholder="Nova pasta" aria-label="Nova pasta"><button>Criar</button></form>
@@ -478,6 +483,7 @@ function guardar(id,n){notas.set(id,n);sujas.set(id,n);msg("Salvando…");clearT
 function apagar(id){notas.delete(id);sujas.delete(id);db.doc("campanha/"+id).delete().catch(falhou)}
 function valor(e,v){if(e.value!==v)e.value=v}
 function desenhar(){
+ desenharTrilhas();
  const ps=ordem("pasta");if(!ps.some(([id])=>id===pasta))pasta=ps[0]?.[0]??null;
  const ns=ordem("nota",pasta);if(!ns.some(([id])=>id===nota))nota=ns[0]?.[0]??null;
  const item=(l,id,texto,on,clique)=>el("button",{type:"button",textContent:texto,className:on?"on":"",onclick:()=>{clique(id);$("#dp").textContent="Excluir pasta";$("#dn").textContent="Excluir nota";desenhar()}},l);
@@ -487,6 +493,47 @@ function desenhar(){
  if(pasta)valor($("#rn"),notas.get(pasta).nome);
  if(nota){valor($("#ct"),notas.get(nota).titulo);valor($("#cx"),notas.get(nota).texto)}
 }
+function youtube(link){
+ let u;try{u=new URL(/^https?:/i.test(link)?link:"https://"+link)}catch{return null}
+ const h=u.hostname.replace(/^(www|m|music)\./,"");
+ if(h!=="youtube.com"&&h!=="youtu.be")return null;
+ const v=h==="youtu.be"?u.pathname.slice(1):u.searchParams.get("v")||u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1];
+ const base="https://www.youtube-nocookie.com/embed/",ok=x=>/^[\w-]+$/.test(x||"");
+ if(/^[\w-]{11}$/.test(v||""))return base+v+"?autoplay=1&loop=1&playlist="+v;
+ const l=u.searchParams.get("list");
+ return ok(l)?base+"videoseries?autoplay=1&loop=1&list="+l:null;
+}
+let tocando=null;
+function parar(){tocando=null;$("#tvideo").textContent="";$("#tocador").hidden=true;desenharTrilhas()}
+function tocar(id,n){
+ const src=youtube(n.link);if(!src)return;
+ tocando=id;$("#tvideo").textContent="";
+ el("iframe",{src,title:n.nome,allow:"autoplay; encrypted-media"},$("#tvideo"));
+ $("#tnome").textContent=n.nome;$("#tocador").hidden=false;desenharTrilhas();
+}
+function desenharTrilhas(){
+ const l=$("#lm"),todas=ordem("musica");l.textContent="";
+ if(!todas.length){el("p",{textContent:"Nenhuma trilha ainda. Cole um link do YouTube acima."},l);return}
+ for(const clima of ["Ambiente","Investigação","Suspense","Combate"]){
+  const g=todas.filter(([,n])=>n.clima===clima);if(!g.length)continue;
+  el("h3",{textContent:clima},l);
+  for(const [id,n] of g){
+   const li=el("div",{className:"faixa"+(id===tocando?" on":"")},l);
+   el("button",{type:"button",textContent:id===tocando?"■ Parar":"▶ Tocar",onclick:()=>id===tocando?parar():tocar(id,n)},li);
+   el("span",{textContent:n.nome},li);
+   const x=el("button",{type:"button",textContent:"Excluir",onclick:()=>{if(x.textContent==="Excluir"){x.textContent="Confirmar?";return}apagar(id);if(id===tocando)parar();else desenharTrilhas()}},li);
+  }
+ }
+}
+$("#fm").onsubmit=e=>{e.preventDefault();
+ const nome=$("#mn").value.trim(),link=$("#ml").value.trim();
+ if(!youtube(link)){$("#merro").textContent="Esse não parece um link de vídeo ou playlist do YouTube.";return}
+ if(!nome)return;
+ $("#merro").textContent="";guardar(novoId(),{t:"musica",nome,link,clima:$("#mc").value,c:Date.now()});$("#mn").value=$("#ml").value="";desenharTrilhas();
+};
+$("#tfechar").onclick=parar;
+const aba=t=>{$("#bloco").hidden=t;$("#trilhas").hidden=!t;$("#ab-trilhas").className=t?"on":"";$("#ab-notas").className=t?"":"on"};
+$("#ab-notas").onclick=()=>aba(false);$("#ab-trilhas").onclick=()=>aba(true);
 window.abrirBloco=()=>{
  if(ligado)return;
  if(!db){msg("Entre com o Google e abra a Campanha de novo.");return}
@@ -494,9 +541,9 @@ window.abrirBloco=()=>{
  ligado=true;msg("Carregando…");
  db.collection("campanha").onSnapshot(s=>{
   if(s.metadata?.fromCache&&!s.docs.length)return;
-  const primeira=$("#bloco").hidden;
+  const primeira=$("#cabas").hidden;
   notas.clear();for(const x of s.docs)notas.set(x.id,x.data());for(const [id,n] of sujas)notas.set(id,n);
-  if(primeira){$("#bloco").hidden=false;msg("");
+  if(primeira){$("#cabas").hidden=$("#bloco").hidden=false;msg("");
    if(!notas.has("_inicio")){["NPCs","História","Sessões"].forEach((nome,i)=>guardar("p"+i,{t:"pasta",nome,c:i}));guardar("_inicio",{t:"marca"})}}
   desenhar();
  },()=>{ligado=false;msg("Sem permissão para abrir as notas. Publique as novas regras no Firebase e recarregue a página.")});
@@ -533,7 +580,7 @@ addEventListener("visibilitychange",()=>{if(document.hidden&&sujas.size)gravar()
 #dn{justify-self:end}
 @media(max-width:800px){#bloco{grid-template-columns:minmax(0,1fr)}}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-body>div:not(#pts):not(#cortina){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
+body>div:not(#pts):not(#cortina):not(#tocador){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
 #rodape{margin-top:auto;flex:none}
 #topo{flex:none}
 #cortina{position:fixed;inset:0;z-index:999;background:#000;display:grid;place-items:center;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
@@ -542,6 +589,15 @@ body>div:not(#pts):not(#cortina){width:100%;box-sizing:border-box;margin-top:0!i
 #cortina.on img{transform:scale(1.06);filter:none}
 @media(max-width:720px){#cortina img{transform:scale(1.35)}#cortina.on img{transform:scale(1.55)}}
 @media(prefers-reduced-motion:reduce){#cortina img,#cortina.on img{transform:none;filter:none;transition:none}}
+#cabas{display:flex;justify-content:center;gap:8px;margin:0 0 14px}#cabas .on{background:#f0eef8;color:#000}
+#cabas[hidden],#trilhas[hidden],#tocador[hidden]{display:none}
+#trilhas{max-width:760px;margin:0 auto;text-align:left;background:rgba(14,14,16,.94);border:1px solid #34343a;border-radius:6px;padding:14px}
+#fm{display:flex;flex-wrap:wrap;gap:8px}#fm input{flex:1 1 200px;min-width:0}
+#trilhas h3{font-family:'Ordem1',Georgia,serif;font-weight:400;font-size:1.9rem;margin:16px 0 8px}
+.faixa{display:flex;align-items:center;gap:10px;padding:8px;border-top:1px solid #34343a}.faixa span{flex:1;min-width:0;overflow-wrap:anywhere}.faixa.on{background:rgba(150,240,255,.1)}
+#tocador{position:fixed;right:12px;bottom:12px;z-index:900;width:260px;background:#0e0e10;border:1px solid #f0eef8;border-radius:6px;padding:8px}
+#tocador>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}#tnome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tocador iframe{display:block;width:100%;height:200px;border:0}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
