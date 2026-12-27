@@ -138,7 +138,7 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 <div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p id="cmsg" role="status"></p>
 <div id="cabas" hidden><button id="ab-notas" type="button" class="on">Bloco de notas</button><button id="ab-trilhas" type="button">Trilhas sonoras</button></div>
 <div id="trilhas" hidden>
-<form id="fm"><input id="mn" maxlength="60" placeholder="Nome da trilha" aria-label="Nome da trilha" required><input id="ml" maxlength="300" placeholder="Link do YouTube" aria-label="Link do YouTube" required><select id="mc" aria-label="Clima"><option>Ambiente</option><option>Investigação</option><option>Suspense</option><option>Combate</option></select><button>Adicionar</button></form>
+<form id="fm"><input id="mn" maxlength="60" placeholder="Nome da trilha" aria-label="Nome da trilha" required><input id="ml" maxlength="300" placeholder="Link do YouTube" aria-label="Link do YouTube" required><select id="mc" aria-label="Clima"><option>Playlists</option><option>Ambiente</option><option>Investigação</option><option>Suspense</option><option>Combate</option></select><button>Adicionar</button></form>
 <p id="merro" role="alert"></p><div id="lm"></div></div>
 <div id="bloco" hidden>
 <div class="col"><h3>Pastas</h3><div id="lp" class="lista"></div>
@@ -499,8 +499,8 @@ function youtube(link){
  if(h!=="youtube.com"&&h!=="youtu.be")return null;
  const v=h==="youtu.be"?u.pathname.slice(1):u.searchParams.get("v")||u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1];
  const base="https://www.youtube-nocookie.com/embed/",ok=x=>/^[\w-]+$/.test(x||"");
- if(/^[\w-]{11}$/.test(v||""))return base+v+"?autoplay=1&loop=1&playlist="+v;
  const l=u.searchParams.get("list");
+ if(/^[\w-]{11}$/.test(v||""))return base+v+"?autoplay=1&loop=1&"+(ok(l)?"list="+l:"playlist="+v);
  return ok(l)?base+"videoseries?autoplay=1&loop=1&list="+l:null;
 }
 let tocando=null;
@@ -514,7 +514,7 @@ function tocar(id,n){
 function desenharTrilhas(){
  const l=$("#lm"),todas=ordem("musica");l.textContent="";
  if(!todas.length){el("p",{textContent:"Nenhuma trilha ainda. Cole um link do YouTube acima."},l);return}
- for(const clima of ["Ambiente","Investigação","Suspense","Combate"]){
+ for(const clima of ["Playlists","Ambiente","Investigação","Suspense","Combate"]){
   const g=todas.filter(([,n])=>n.clima===clima);if(!g.length)continue;
   el("h3",{textContent:clima},l);
   for(const [id,n] of g){
@@ -545,6 +545,9 @@ window.abrirBloco=()=>{
   notas.clear();for(const x of s.docs)notas.set(x.id,x.data());for(const [id,n] of sujas)notas.set(id,n);
   if(primeira){$("#cabas").hidden=$("#bloco").hidden=false;msg("");
    if(!notas.has("_inicio")){["NPCs","História","Sessões"].forEach((nome,i)=>guardar("p"+i,{t:"pasta",nome,c:i}));guardar("_inicio",{t:"marca"})}}
+  if(!notas.has("_playlists1")){
+   [["OSNF","4VXaBdXPy0I","PL8O82J2Z-KgYJIIAeEmdD8J3qVg6qkorV"],["Desconjuração pt1","QCnNA87adkE","PLonJy5xbdsPWaR3pWI67ZMFERODSBn5Se"],["Desconjuração pt2","CDjqiEg8HeQ","PLYvcE7Mqxys8LUVZ8fg1nZ-3pG6VAWRp7"],["Calamidade","WHuFKKL-B7I","PLsQEw9s3I8BL0qUlmrqkGAR2FNGWCeloF"],["OSNI","IaEgG08xtn8","PLsQEw9s3I8BKqIaT7ng0hIBGO6V91oVY2"],["SDOL","xUNF45LYNtQ","PLsQEw9s3I8BKkyPNCq5flQDETV2JfDYy1"],["Hexatombe","9LeseDaEyzI","PLJkOSRPJdKc-EZfw7HXODAgI24D8bSuVi"],["Vigília","uRW0LwlP7ss","OLAK5uy_nFUwLeHpiyirFT2VTQYDb1REl3TJ55058"]].forEach(([nome,v,l],i)=>guardar("pl"+i,{t:"musica",nome,link:"https://www.youtube.com/watch?v="+v+"&list="+l,clima:"Playlists",c:i}));
+   guardar("_playlists1",{t:"marca"})}
   desenhar();
  },()=>{ligado=false;msg("Sem permissão para abrir as notas. Publique as novas regras no Firebase e recarregue a página.")});
 };
