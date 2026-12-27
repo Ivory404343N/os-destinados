@@ -549,6 +549,7 @@ async function carregarFaixas(list){
   const ids=await idsDaPlaylist(list);faixas.set(list,ids);desenharTrilhas();
   const fila=[...ids];
   await Promise.all([...Array(5)].map(async()=>{while(fila.length){const v=fila.shift();if(await titulo(v))document.querySelectorAll(`[data-v="${v}"]`).forEach(e=>e.textContent=titulos.get(v))}}));
+  desenharTrilhas();
  }catch{faixas.set(list,"erro");desenharTrilhas()}
 }
 function botaoExcluir(pai,id){
@@ -559,6 +560,29 @@ function linha(pai,chave,nome,src,v){
  el("button",{type:"button",textContent:chave===tocando?"■ Parar":"▶ Tocar",onclick:()=>chave===tocando?parar():tocarSrc(chave,src,(v&&titulos.get(v))||nome)},li);
  const sp=el("span",{textContent:(v&&titulos.get(v))||nome},li);if(v)sp.dataset.v=v;
  return li;
+}
+const GENEROS=["Batalha","Suspense","Investigação","Ambiente","Emoção","Sem categoria"];
+const PISTAS=[/batalha|combate|luta|confronto|persegui|boss|chefe|battle|fight/,/suspense|tensao|terror|horror|medo|pesadelo/,/investiga|misterio|enigma|pistas/,/ambiente|ambient|exploracao|cidade|floresta/,/triste|emocao|emotiv|despedida|morte|luto|memoria|saudade/];
+function genero(list,v){
+ const escolhido=notas.get("g_"+list)?.mapa?.[v];if(GENEROS.includes(escolhido))return escolhido;
+ const t=(titulos.get(v)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const i=PISTAS.findIndex(r=>r.test(t));return i<0?"Sem categoria":GENEROS[i];
+}
+function subpastas(corpo,id,list,ids){
+ for(const g of GENEROS){
+  const doGenero=ids.map((v,i)=>[v,i]).filter(([v])=>genero(list,v)===g);if(!doGenero.length)continue;
+  const chave=id+"|"+g,aberta=expandidas.has(chave);
+  const b=el("button",{type:"button",className:"sub"+(doGenero.some(([v])=>tocando===id+":"+v)?" on":""),textContent:(aberta?"▾ ":"▸ ")+g+" ("+doGenero.length+")",onclick:()=>{aberta?expandidas.delete(chave):expandidas.add(chave);desenharTrilhas()}},corpo);
+  b.setAttribute("aria-expanded",aberta);
+  if(!aberta)continue;
+  for(const [v,i] of doGenero){
+   const li=linha(corpo,id+":"+v,"Faixa "+(i+1),"https://www.youtube-nocookie.com/embed/"+v+"?autoplay=1&loop=1&playlist="+v,v);
+   const sel=el("select",{ariaLabel:"Gênero da música",onchange:()=>{
+    guardar("g_"+list,{t:"generos",mapa:{...notas.get("g_"+list)?.mapa,[v]:sel.value}});expandidas.add(id+"|"+sel.value);desenharTrilhas()}},li);
+   for(const o of GENEROS)el("option",{textContent:o},sel);
+   sel.value=g;
+  }
+ }
 }
 function desenharTrilhas(){
  const l=$("#lm"),todas=ordem("musica");
@@ -578,7 +602,7 @@ function desenharTrilhas(){
    botaoExcluir(cab,id);
    if(!aberta)continue;
    const corpo=el("div",{className:"musicas"},l),f=faixas.get(list);
-   if(Array.isArray(f))f.forEach((v,i)=>linha(corpo,id+":"+v,"Faixa "+(i+1),"https://www.youtube-nocookie.com/embed/"+v+"?autoplay=1&loop=1&playlist="+v,v));
+   if(Array.isArray(f))subpastas(corpo,id,list,f);
    else if(f==="erro"){el("p",{textContent:"Não consegui ler a lista de músicas. Feche e abra para tentar de novo."},corpo);linha(corpo,id,"Tocar a playlist inteira",src)}
    else el("p",{textContent:"Carregando músicas…"},corpo);
    corpo.dataset.id=id;corpo.scrollTop=rolagem.get(id)||0;
@@ -657,6 +681,8 @@ body>div:not(#pts):not(#cortina):not(#tocador):not(.leitor){width:100%;box-sizin
 .faixa .pl{flex:1;text-align:left;font-weight:bold;overflow-wrap:anywhere}
 .musicas{margin:0 0 8px 14px;max-height:340px;overflow-y:auto;border-left:2px solid #34343a;padding-left:8px}
 .leitor{position:fixed!important;left:-9999px;top:0;width:200px!important;height:200px}
+.musicas .sub{display:block;width:100%;text-align:left;font-weight:bold;margin:6px 0 0}.musicas .sub.on{border-color:#9ff0ff}
+.musicas .faixa{flex-wrap:wrap}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
