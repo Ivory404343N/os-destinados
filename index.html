@@ -138,8 +138,7 @@ main:not([hidden]),#home:not([hidden]),#inicio:not([hidden]),#campanha:not([hidd
 <div id="campanha" hidden><button class="ir-inicio">← Início</button><h2>Campanha</h2><p id="cmsg" role="status"></p>
 <div id="cabas" hidden><button id="ab-notas" type="button" class="on">Bloco de notas</button><button id="ab-trilhas" type="button">Trilhas sonoras</button></div>
 <div id="trilhas" hidden>
-<form id="fm"><input id="mn" maxlength="60" placeholder="Nome da trilha" aria-label="Nome da trilha" required><input id="ml" maxlength="300" placeholder="Link do YouTube" aria-label="Link do YouTube" required><select id="mc" aria-label="Clima"><option>Playlists</option><option>Ambiente</option><option>Investigação</option><option>Suspense</option><option>Combate</option></select><button>Adicionar</button></form>
-<p id="merro" role="alert"></p><div id="lm"></div></div>
+<div id="lm"></div></div>
 <div id="bloco" hidden>
 <div class="col"><h3>Pastas</h3><div id="lp" class="lista"></div>
 <form id="fp"><input id="np" maxlength="40" placeholder="Nova pasta" aria-label="Nova pasta"><button>Criar</button></form>
@@ -564,7 +563,7 @@ function linha(pai,chave,nome,src,v){
 function desenharTrilhas(){
  const l=$("#lm"),todas=ordem("musica");
  const rolagem=new Map([...l.querySelectorAll(".musicas")].map(e=>[e.dataset.id,e.scrollTop]));l.textContent="";
- if(!todas.length){el("p",{textContent:"Nenhuma trilha ainda. Cole um link do YouTube acima."},l);return}
+ if(!todas.length){el("p",{textContent:"Nenhuma trilha ainda."},l);return}
  for(const clima of ["Playlists","Ambiente","Investigação","Suspense","Combate"]){
   const g=todas.filter(([,n])=>n.clima===clima);if(!g.length)continue;
   el("h3",{textContent:clima},l);
@@ -586,12 +585,6 @@ function desenharTrilhas(){
   }
  }
 }
-$("#fm").onsubmit=e=>{e.preventDefault();
- const nome=$("#mn").value.trim(),link=$("#ml").value.trim();
- if(!youtube(link)){$("#merro").textContent="Esse não parece um link de vídeo ou playlist do YouTube.";return}
- if(!nome)return;
- $("#merro").textContent="";guardar(novoId(),{t:"musica",nome,link,clima:$("#mc").value,c:Date.now()});$("#mn").value=$("#ml").value="";desenharTrilhas();
-};
 $("#tfechar").onclick=parar;
 const aba=t=>{$("#bloco").hidden=t;$("#trilhas").hidden=!t;$("#ab-trilhas").className=t?"on":"";$("#ab-notas").className=t?"":"on"};
 $("#ab-notas").onclick=()=>aba(false);$("#ab-trilhas").onclick=()=>aba(true);
@@ -656,7 +649,6 @@ body>div:not(#pts):not(#cortina):not(#tocador):not(.leitor){width:100%;box-sizin
 #cabas{display:flex;justify-content:center;gap:8px;margin:0 0 14px}#cabas .on{background:#f0eef8;color:#000}
 #cabas[hidden],#trilhas[hidden],#tocador[hidden]{display:none}
 #trilhas{max-width:760px;margin:0 auto;text-align:left;background:rgba(14,14,16,.94);border:1px solid #34343a;border-radius:6px;padding:14px}
-#fm{display:flex;flex-wrap:wrap;gap:8px}#fm input{flex:1 1 200px;min-width:0}
 #trilhas h3{font-family:'Ordem1',Georgia,serif;font-weight:400;font-size:1.9rem;margin:16px 0 8px}
 .faixa{display:flex;align-items:center;gap:10px;padding:8px;border-top:1px solid #34343a}.faixa span{flex:1;min-width:0;overflow-wrap:anywhere}.faixa.on{background:rgba(150,240,255,.1)}
 #tocador{position:fixed;right:12px;bottom:12px;z-index:900;width:260px;background:#0e0e10;border:1px solid #f0eef8;border-radius:6px;padding:8px}
