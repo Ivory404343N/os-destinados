@@ -505,11 +505,61 @@ function youtube(link){
 }
 let tocando=null;
 function parar(){tocando=null;$("#tvideo").textContent="";$("#tocador").hidden=true;desenharTrilhas()}
-function tocar(id,n){
- const src=youtube(n.link);if(!src)return;
- tocando=id;$("#tvideo").textContent="";
- el("iframe",{src,title:n.nome,allow:"autoplay; encrypted-media"},$("#tvideo"));
- $("#tnome").textContent=n.nome;$("#tocador").hidden=false;desenharTrilhas();
+function tocarSrc(chave,src,nome){
+ tocando=chave;$("#tvideo").textContent="";
+ el("iframe",{src,title:nome,allow:"autoplay; encrypted-media"},$("#tvideo"));
+ $("#tnome").textContent=nome;$("#tocador").hidden=false;desenharTrilhas();
+}
+const expandidas=new Set(),faixas=new Map(),titulos=new Map();let apiYT;
+const lista=link=>youtube(link)?.match(/[?&]list=([\w-]+)/)?.[1];
+function carregarAPI(){
+ return apiYT||=new Promise((ok,erro)=>{
+  if(window.YT?.Player)return ok();
+  window.onYouTubeIframeAPIReady=ok;
+  el("script",{src:"https://www.youtube.com/iframe_api",onerror:()=>{apiYT=null;erro()}},document.head);
+ });
+}
+async function idsDaPlaylist(list){
+ await carregarAPI();
+ const caixa=el("div",{className:"leitor"},document.body);el("div",{},caixa);
+ let player;
+ try{
+  return await new Promise((ok,erro)=>{
+   let vezes=0;const t=setInterval(()=>{
+    const ids=player?.getPlaylist?.();
+    if(ids?.length){clearInterval(t);ok(ids)}else if(++vezes>40){clearInterval(t);erro()}
+   },300);
+   player=new YT.Player(caixa.firstChild,{width:200,height:200,playerVars:{listType:"playlist",list}});
+  });
+ }finally{player?.destroy?.();caixa.remove()}
+}
+async function titulo(v){
+ let t=titulos.get(v);
+ try{t||=localStorage.getItem("yt:"+v)}catch{}
+ if(!t)try{
+  const d=await (await fetch("https://noembed.com/embed?url="+encodeURIComponent("https://www.youtube.com/watch?v="+v))).json();
+  t=d.title;if(t)try{localStorage.setItem("yt:"+v,t)}catch{}
+ }catch{}
+ if(t)titulos.set(v,t);
+ return t;
+}
+async function carregarFaixas(list){
+ if(Array.isArray(faixas.get(list))||faixas.get(list)==="lendo")return;
+ faixas.set(list,"lendo");desenharTrilhas();
+ try{
+  const ids=await idsDaPlaylist(list);faixas.set(list,ids);desenharTrilhas();
+  const fila=[...ids];
+  await Promise.all([...Array(5)].map(async()=>{while(fila.length){const v=fila.shift();if(await titulo(v))document.querySelectorAll(`[data-v="${v}"]`).forEach(e=>e.textContent=titulos.get(v))}}));
+ }catch{faixas.set(list,"erro");desenharTrilhas()}
+}
+function botaoExcluir(pai,id){
+ const x=el("button",{type:"button",textContent:"Excluir",onclick:()=>{if(x.textContent==="Excluir"){x.textContent="Confirmar?";return}apagar(id);if(tocando?.split(":")[0]===id)parar();else desenharTrilhas()}},pai);
+}
+function linha(pai,chave,nome,src,v){
+ const li=el("div",{className:"faixa"+(chave===tocando?" on":"")},pai);
+ el("button",{type:"button",textContent:chave===tocando?"■ Parar":"▶ Tocar",onclick:()=>chave===tocando?parar():tocarSrc(chave,src,(v&&titulos.get(v))||nome)},li);
+ const sp=el("span",{textContent:(v&&titulos.get(v))||nome},li);if(v)sp.dataset.v=v;
+ return li;
 }
 function desenharTrilhas(){
  const l=$("#lm"),todas=ordem("musica");l.textContent="";
@@ -518,10 +568,19 @@ function desenharTrilhas(){
   const g=todas.filter(([,n])=>n.clima===clima);if(!g.length)continue;
   el("h3",{textContent:clima},l);
   for(const [id,n] of g){
-   const li=el("div",{className:"faixa"+(id===tocando?" on":"")},l);
-   el("button",{type:"button",textContent:id===tocando?"■ Parar":"▶ Tocar",onclick:()=>id===tocando?parar():tocar(id,n)},li);
-   el("span",{textContent:n.nome},li);
-   const x=el("button",{type:"button",textContent:"Excluir",onclick:()=>{if(x.textContent==="Excluir"){x.textContent="Confirmar?";return}apagar(id);if(id===tocando)parar();else desenharTrilhas()}},li);
+   const src=youtube(n.link),list=lista(n.link);if(!src)continue;
+   if(!list){botaoExcluir(linha(l,id,n.nome,src),id);continue}
+   const aberta=expandidas.has(id),cab=el("div",{className:"faixa"+(tocando?.split(":")[0]===id?" on":"")},l);
+   const b=el("button",{type:"button",className:"pl",textContent:(aberta?"▾ ":"▸ ")+n.nome,onclick:()=>{
+    if(aberta)expandidas.delete(id);else{expandidas.add(id);if(faixas.get(list)==="erro")faixas.delete(list);carregarFaixas(list)}
+    desenharTrilhas()}},cab);
+   b.setAttribute("aria-expanded",aberta);
+   botaoExcluir(cab,id);
+   if(!aberta)continue;
+   const corpo=el("div",{className:"musicas"},l),f=faixas.get(list);
+   if(Array.isArray(f))f.forEach((v,i)=>linha(corpo,id+":"+v,"Faixa "+(i+1),"https://www.youtube-nocookie.com/embed/"+v+"?autoplay=1&loop=1&playlist="+v,v));
+   else if(f==="erro"){el("p",{textContent:"Não consegui ler a lista de músicas. Feche e abra para tentar de novo."},corpo);linha(corpo,id,"Tocar a playlist inteira",src)}
+   else el("p",{textContent:"Carregando músicas…"},corpo);
   }
  }
 }
@@ -583,7 +642,7 @@ addEventListener("visibilitychange",()=>{if(document.hidden&&sujas.size)gravar()
 #dn{justify-self:end}
 @media(max-width:800px){#bloco{grid-template-columns:minmax(0,1fr)}}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-body>div:not(#pts):not(#cortina):not(#tocador){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
+body>div:not(#pts):not(#cortina):not(#tocador):not(.leitor){width:100%;box-sizing:border-box;margin-top:0!important;margin-bottom:0!important}
 #rodape{margin-top:auto;flex:none}
 #topo{flex:none}
 #cortina{position:fixed;inset:0;z-index:999;background:#000;display:grid;place-items:center;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
@@ -601,6 +660,9 @@ body>div:not(#pts):not(#cortina):not(#tocador){width:100%;box-sizing:border-box;
 #tocador{position:fixed;right:12px;bottom:12px;z-index:900;width:260px;background:#0e0e10;border:1px solid #f0eef8;border-radius:6px;padding:8px}
 #tocador>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}#tnome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tocador iframe{display:block;width:100%;height:200px;border:0}
+.faixa .pl{flex:1;text-align:left;font-weight:bold;overflow-wrap:anywhere}
+.musicas{margin:0 0 8px 14px;max-height:340px;overflow-y:auto;border-left:2px solid #34343a;padding-left:8px}
+.leitor{position:fixed!important;left:-9999px;top:0;width:200px!important;height:200px}
 </style>
 <script>
 for(let i=0;i<100;i++){const p=document.createElement("i"),t=1+Math.random()*2;
