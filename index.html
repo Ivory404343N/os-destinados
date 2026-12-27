@@ -562,7 +562,8 @@ function linha(pai,chave,nome,src,v){
  return li;
 }
 function desenharTrilhas(){
- const l=$("#lm"),todas=ordem("musica");l.textContent="";
+ const l=$("#lm"),todas=ordem("musica");
+ const rolagem=new Map([...l.querySelectorAll(".musicas")].map(e=>[e.dataset.id,e.scrollTop]));l.textContent="";
  if(!todas.length){el("p",{textContent:"Nenhuma trilha ainda. Cole um link do YouTube acima."},l);return}
  for(const clima of ["Playlists","Ambiente","Investigação","Suspense","Combate"]){
   const g=todas.filter(([,n])=>n.clima===clima);if(!g.length)continue;
@@ -581,6 +582,7 @@ function desenharTrilhas(){
    if(Array.isArray(f))f.forEach((v,i)=>linha(corpo,id+":"+v,"Faixa "+(i+1),"https://www.youtube-nocookie.com/embed/"+v+"?autoplay=1&loop=1&playlist="+v,v));
    else if(f==="erro"){el("p",{textContent:"Não consegui ler a lista de músicas. Feche e abra para tentar de novo."},corpo);linha(corpo,id,"Tocar a playlist inteira",src)}
    else el("p",{textContent:"Carregando músicas…"},corpo);
+   corpo.dataset.id=id;corpo.scrollTop=rolagem.get(id)||0;
   }
  }
 }
